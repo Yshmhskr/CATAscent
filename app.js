@@ -1085,13 +1085,32 @@ function persistLocal() {
   DB.save('planDone', state.planDone);
 }
 
+let _dirty = false;
 async function rawPush() {
   if (!_sb) return;
   const payload = { ...snapshot(), _rev: CLIENT_ID + ':' + Date.now() };
-  try { await _sb.from('tracker').upsert({ id: ROW_ID, data: payload, updated_at: new Date().toISOString() }); }
+  try { await _sb.from('tracker').upsert({ id: ROW_ID, data: payload, updated_at: new Date().toISOString() }); _dirty = false; }
   catch (e) { console.warn('cloud push failed', e); }
 }
-function debouncedPush() { clearTimeout(_pushT); _pushT = setTimeout(rawPush, 600); }
+function debouncedPush() { _dirty = true; clearTimeout(_pushT); _pushT = setTimeout(rawPush, 500); }
+
+// Flush any pending change synchronously when the tab is hidden/closed, so a
+// quickly-added task can never be lost to the save delay. Uses fetch keepalive
+// (allows the required auth headers, unlike sendBeacon).
+function flushPush() {
+  if (!_sb || !_dirty) return;
+  _dirty = false;
+  const payload = { ...snapshot(), _rev: CLIENT_ID + ':' + Date.now() };
+  try {
+    fetch(`${window.SUPABASE_URL}/rest/v1/tracker`, {
+      method: 'POST', keepalive: true,
+      headers: { apikey: window.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + window.SUPABASE_ANON_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },
+      body: JSON.stringify({ id: ROW_ID, data: payload }),
+    });
+  } catch (e) { /* best effort */ }
+}
+window.addEventListener('pagehide', flushPush);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushPush(); });
 
 async function cloudInit() {
   const dot = el('sync-dot'), lbl = el('sync-text');
