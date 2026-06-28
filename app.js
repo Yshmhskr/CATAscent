@@ -54,7 +54,8 @@ let state = {
   daily: DB.load('daily', []),
   mocks: DB.load('mocks', []),
 };
-const persist = () => { DB.save('settings', state.settings); DB.save('daily', state.daily); DB.save('mocks', state.mocks); };
+let cloudPush = () => {}; // replaced by the sync module once Supabase is configured
+const persist = () => { DB.save('settings', state.settings); DB.save('daily', state.daily); DB.save('mocks', state.mocks); cloudPush(); };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 /* ---------------- helpers ---------------- */
@@ -736,11 +737,63 @@ el('reset-btn').onclick = () => {
 })();
 
 /* ============================================================
+   SUPABASE CLOUD SYNC  (shared row → two-way sync across devices)
+   Dormant until config.js provides SUPABASE_URL + SUPABASE_ANON_KEY.
+   ============================================================ */
+let _sb = null, _lastBlob = '', _pushT = null;
+const ROW_ID = 'shared';
+const cloudConfigured = () => window.SUPABASE_URL && window.SUPABASE_ANON_KEY && window.supabase;
+const localBlob = () => JSON.stringify({ settings: state.settings, daily: state.daily, mocks: state.mocks });
+
+function applyRemote(remote) {
+  if (!remote) return;
+  const incoming = JSON.stringify({ settings: remote.settings, daily: remote.daily || [], mocks: remote.mocks || [] });
+  if (incoming === localBlob() || incoming === _lastBlob) return; // our own echo / no change
+  if (remote.settings) state.settings = remote.settings;
+  state.daily = remote.daily || [];
+  state.mocks = remote.mocks || [];
+  DB.save('settings', state.settings); DB.save('daily', state.daily); DB.save('mocks', state.mocks);
+  renderAll();
+  toast('☁️ Updated from another device');
+}
+
+async function rawPush() {
+  if (!_sb) return;
+  const blob = { settings: state.settings, daily: state.daily, mocks: state.mocks };
+  _lastBlob = JSON.stringify(blob);
+  try { await _sb.from('tracker').upsert({ id: ROW_ID, data: blob, updated_at: new Date().toISOString() }); }
+  catch (e) { console.warn('cloud push failed', e); }
+}
+function debouncedPush() { clearTimeout(_pushT); _pushT = setTimeout(rawPush, 600); }
+
+async function cloudInit() {
+  const dot = el('sync-dot'), lbl = el('sync-text');
+  if (!cloudConfigured()) { if (lbl) lbl.textContent = 'Local only'; return; }
+  try {
+    _sb = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+    const { data, error } = await _sb.from('tracker').select('data').eq('id', ROW_ID).maybeSingle();
+    if (error) throw error;
+    if (data && data.data) applyRemote(data.data);  // remote wins on load
+    else await rawPush();                             // first run: seed cloud from local
+    cloudPush = debouncedPush;
+    _sb.channel('tracker-sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tracker' },
+        (p) => { if (p.new && p.new.data) applyRemote(p.new.data); })
+      .subscribe();
+    if (dot) dot.classList.add('on'); if (lbl) lbl.textContent = 'Synced ☁️';
+  } catch (e) {
+    console.warn('cloud sync unavailable', e);
+    if (lbl) lbl.textContent = 'Sync error (local only)';
+  }
+}
+
+/* ============================================================
    BOOT
    ============================================================ */
 el('d-date').value = todayISO();
 el('m-date').value = todayISO();
 renderAll();
+cloudInit();
 
 // motivation: show one now, rotate every 9s, manual refresh button
 nextQuote();

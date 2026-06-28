@@ -61,6 +61,11 @@
         <div class="xp-bar"><i id="xp-fill"></i></div>
         <p class="xp-text" id="xp-text">0 XP · keep grinding</p>
       </div>
+
+      <div class="sync-status" title="Cloud sync status">
+        <span class="sync-dot" id="sync-dot"></span>
+        <span id="sync-text">connecting…</span>
+      </div>
     </aside>
 
     <!-- MAIN -->
@@ -263,6 +268,8 @@
   </div>
 
   <div id="toast" class="toast"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
