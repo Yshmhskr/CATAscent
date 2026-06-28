@@ -1050,7 +1050,11 @@ el('reset-btn').onclick = () => {
    Dormant until config.js provides SUPABASE_URL + SUPABASE_ANON_KEY.
    ============================================================ */
 let _sb = null, _pushT = null;
-const ROW_ID = 'shared';
+// Production (the live GitHub Pages site) uses the real "shared" row.
+// Local dev / testing (localhost or ?dev) uses a separate "dev" row, so development
+// and feature testing can NEVER overwrite Ishita's real data.
+const IS_DEV = ['localhost', '127.0.0.1'].includes(location.hostname) || location.search.includes('dev');
+const ROW_ID = IS_DEV ? 'dev' : 'shared';
 const CLIENT_ID = Math.random().toString(36).slice(2); // unique per page load — used to ignore our own echoes
 const cloudConfigured = () => window.SUPABASE_URL && window.SUPABASE_ANON_KEY && window.supabase;
 const snapshot = () => ({ settings: state.settings, daily: state.daily, mocks: state.mocks, dailyTasks: state.dailyTasks, dailyDone: state.dailyDone, planner: state.planner, planDone: state.planDone });
@@ -1103,7 +1107,7 @@ async function cloudInit() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tracker' },
         (p) => { if (p.new && p.new.data) applyRemote(p.new.data); })
       .subscribe();
-    if (dot) dot.classList.add('on'); if (lbl) lbl.textContent = 'Synced ☁️';
+    if (dot) dot.classList.add('on'); if (lbl) lbl.textContent = IS_DEV ? 'Synced ☁️ (dev)' : 'Synced ☁️';
   } catch (e) {
     console.warn('cloud sync unavailable', e);
     if (lbl) lbl.textContent = 'Sync error (local only)';
