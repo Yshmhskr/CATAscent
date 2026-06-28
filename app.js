@@ -408,10 +408,16 @@ function renderDashboard() {
     tgt.appendChild(progressRing(prog, OVERALL_COLOR, 150, latest.overall + ' %ile', 'goal: ' + state.settings.target));
   } else { emptyChart(tgt, 'Set a target %ile and log a mock.'); }
 
-  // section mastery rings
+  // section mastery rings — accuracy if attempts logged, else fall back to section %ile
   const sr = $('#ring-sections'); sr.innerHTML = '';
   if (latest) {
-    SECTIONS.forEach(s => sr.appendChild(progressRing(secAcc(latest[s.key]), s.color, 120, s.label, (latest[s.key].pct ?? '--') + ' %ile')));
+    SECTIONS.forEach(s => {
+      const sec = latest[s.key];
+      const hasAcc = sec.attempt > 0;
+      const val = hasAcc ? secAcc(sec) : (sec.pct ?? 0);
+      const sub = hasAcc ? `${secAcc(sec)}% acc · ${sec.pct ?? '--'} %ile` : `${sec.pct ?? '--'} %ile`;
+      sr.appendChild(progressRing(val, s.color, 120, s.label, sub));
+    });
   } else { emptyChart(sr, 'Log a mock to see section mastery.'); }
 
   // trend chart
@@ -509,11 +515,13 @@ function renderMocks() {
       <div class="mock-secs">
         ${SECTIONS.map(s => {
           const sec = m[s.key], acc = secAcc(sec);
+          const barPct = sec.attempt > 0 ? acc : (sec.pct ?? 0);
+          const accLine = sec.attempt > 0 ? `${sec.correct}/${sec.attempt} · ${acc}% acc` : `${sec.score ?? 0} marks`;
           return `<div class="msec">
             <div class="ms-name">${s.label}</div>
             <div class="ms-pct" style="color:${s.color}">${sec.pct ?? '--'}</div>
-            <div class="ms-acc">${sec.correct}/${sec.attempt} · ${acc}% acc</div>
-            <div class="ms-bar"><i style="width:${acc}%;background:${s.color}"></i></div>
+            <div class="ms-acc">${accLine}</div>
+            <div class="ms-bar"><i style="width:${barPct}%;background:${s.color}"></i></div>
           </div>`;
         }).join('')}
       </div>
