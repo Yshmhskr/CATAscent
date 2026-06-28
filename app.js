@@ -49,13 +49,21 @@ const DB = {
   load(k, def) { try { return JSON.parse(localStorage.getItem('cat_' + k)) ?? def; } catch { return def; } },
   save(k, v) { localStorage.setItem('cat_' + k, JSON.stringify(v)); },
 };
+const DEFAULT_TASKS = ['Study 4+ hours', 'Solve 20 QA problems', 'Practice 2 DILR sets', 'Read 1 RC passage', 'Learn 10 new words', 'Revise formulas'];
 let state = {
   settings: DB.load('settings', { name: DEFAULT_NAME, examDate: DEFAULT_EXAM, target: 99, dailyGoal: 4, dream: '' }),
   daily: DB.load('daily', []),
   mocks: DB.load('mocks', []),
+  dailyTasks: DB.load('dailyTasks', DEFAULT_TASKS.slice()), // recurring to-do names
+  dailyDone: DB.load('dailyDone', {}),                      // { 'YYYY-MM-DD': { task: true } }
+  planner: DB.load('planner', {}),                          // { 'YYYY-MM-DD': [ {id,text,done} ] }
 };
 let cloudPush = () => {}; // replaced by the sync module once Supabase is configured
-const persist = () => { DB.save('settings', state.settings); DB.save('daily', state.daily); DB.save('mocks', state.mocks); cloudPush(); };
+const persist = () => {
+  DB.save('settings', state.settings); DB.save('daily', state.daily); DB.save('mocks', state.mocks);
+  DB.save('dailyTasks', state.dailyTasks); DB.save('dailyDone', state.dailyDone); DB.save('planner', state.planner);
+  cloudPush();
+};
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 /* ---------------- helpers ---------------- */
@@ -63,7 +71,8 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const el = (id) => document.getElementById(id);
 const fmtDate = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const isoLocal = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+const todayISO = () => isoLocal(new Date());
 const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const num = (v) => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
@@ -289,11 +298,17 @@ function last7Minutes() {
 
 function sortedMocks() { return [...state.mocks].sort((a, b) => new Date(a.date) - new Date(b.date)); }
 
-/* XP: 1 XP per study minute + 150 per mock + 40 per streak day */
+/* XP: 1 XP per study minute + 150 per mock + 40 per streak day + 8 per completed task */
 const LEVEL_TITLES = ['Rookie', 'Grinder', 'Sharpshooter', 'Strategist', 'Topper', 'Percentile Beast', 'CAT Slayer'];
+function tasksCompletedCount() {
+  let n = 0;
+  Object.values(state.dailyDone || {}).forEach(day => n += Object.values(day).filter(Boolean).length);
+  Object.values(state.planner || {}).forEach(list => n += list.filter(t => t.done).length);
+  return n;
+}
 function xpStats() {
   const mins = state.daily.reduce((a, d) => a + d.varc + d.dilr + d.qa, 0);
-  const xp = Math.round(mins + state.mocks.length * 150 + streak() * 40);
+  const xp = Math.round(mins + state.mocks.length * 150 + streak() * 40 + tasksCompletedCount() * 8);
   const per = 1000; // xp per level
   const level = Math.floor(xp / per) + 1;
   const into = xp % per;
@@ -610,9 +625,168 @@ function renderAll() {
   renderHeader();
   renderDashboard();
   renderDaily();
+  renderPlanner();
   renderMocks();
   renderAnalysis();
   renderGoals();
+}
+
+/* ============================================================
+   PLANNER  (daily recurring checklist + weekly dated tasks)
+   ============================================================ */
+let _weekOffset = 0; // 0 = current week
+const DOW = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+function mondayOf(d) { const x = new Date(d); const day = (x.getDay() + 6) % 7; x.setDate(x.getDate() - day); x.setHours(0, 0, 0, 0); return x; }
+function weekDates(offset) {
+  const start = mondayOf(new Date()); start.setDate(start.getDate() + offset * 7);
+  return Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return isoLocal(d); });
+}
+
+function renderPlanner() {
+  // ---- today's mission (recurring checklist) ----
+  const today = todayISO();
+  el('mission-date').textContent = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  const doneToday = state.dailyDone[today] || {};
+  const tasks = state.dailyTasks || [];
+  const doneN = tasks.filter(t => doneToday[t]).length;
+  el('mission-fill').style.width = (tasks.length ? doneN / tasks.length * 100 : 0) + '%';
+  el('mission-status').textContent = `${doneN} / ${tasks.length} done` + (tasks.length && doneN === tasks.length ? '  🎉 all clear!' : '');
+  const cl = el('daily-checklist');
+  cl.innerHTML = tasks.length ? '' : '<div class="empty">No daily tasks yet — add one below.</div>';
+  tasks.forEach(t => {
+    const done = !!doneToday[t];
+    const row = document.createElement('div');
+    row.className = 'check-item' + (done ? ' done' : '');
+    row.innerHTML = `<span class="check-box">${done ? '✓' : ''}</span><span class="ci-text"></span><button class="ci-del" title="Remove task">✕</button>`;
+    row.querySelector('.ci-text').textContent = t;
+    row.querySelector('.check-box').onclick = row.querySelector('.ci-text').onclick = () => toggleDailyTask(t);
+    row.querySelector('.ci-del').onclick = (e) => { e.stopPropagation(); removeDailyTask(t); };
+    cl.appendChild(row);
+  });
+
+  // ---- weekly grid ----
+  const dates = weekDates(_weekOffset);
+  el('wk-label').textContent = _weekOffset === 0 ? 'This week' : (_weekOffset < 0 ? `${-_weekOffset} wk ago` : `+${_weekOffset} wk`);
+  const grid = el('week-grid'); grid.innerHTML = '';
+  dates.forEach((date, i) => {
+    const list = state.planner[date] || [];
+    const isToday = date === today;
+    const dd = new Date(date + 'T00:00:00');
+    const cell = document.createElement('div');
+    cell.className = 'wk-day' + (isToday ? ' is-today' : '');
+    cell.innerHTML = `
+      <div class="wk-day-head"><div class="wk-dow">${DOW[i]}</div><div class="wk-date">${dd.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div></div>
+      <div class="wk-tasks"></div>
+      <form class="wk-add"><input type="text" placeholder="+ task" maxlength="60" /><button type="submit">＋</button></form>`;
+    const tasksWrap = cell.querySelector('.wk-tasks');
+    list.forEach(t => {
+      const item = document.createElement('div');
+      item.className = 'wk-task' + (t.done ? ' done' : '');
+      item.innerHTML = `<span class="wk-cb">${t.done ? '✓' : ''}</span><span></span>`;
+      item.querySelector('span:last-child').textContent = t.text;
+      item.onclick = () => togglePlannerTask(date, t.id);
+      item.oncontextmenu = (e) => { e.preventDefault(); removePlannerTask(date, t.id); };
+      tasksWrap.appendChild(item);
+    });
+    cell.querySelector('.wk-add').onsubmit = (e) => {
+      e.preventDefault(); const inp = e.target.querySelector('input'); const v = inp.value.trim();
+      if (v) { addPlannerTask(date, v); }
+    };
+    grid.appendChild(cell);
+  });
+}
+
+function toggleDailyTask(name) {
+  const today = todayISO();
+  if (!state.dailyDone[today]) state.dailyDone[today] = {};
+  state.dailyDone[today][name] = !state.dailyDone[today][name];
+  persist(); renderPlanner(); renderHeader();
+}
+function removeDailyTask(name) {
+  state.dailyTasks = state.dailyTasks.filter(t => t !== name);
+  persist(); renderPlanner();
+}
+function addDailyTask(name) {
+  if (!name || state.dailyTasks.includes(name)) return;
+  state.dailyTasks.push(name); persist(); renderPlanner();
+}
+function addPlannerTask(date, text) {
+  if (!state.planner[date]) state.planner[date] = [];
+  state.planner[date].push({ id: uid(), text, done: false });
+  persist(); renderPlanner();
+}
+function togglePlannerTask(date, id) {
+  const t = (state.planner[date] || []).find(x => x.id === id);
+  if (t) { t.done = !t.done; persist(); renderPlanner(); renderHeader(); }
+}
+function removePlannerTask(date, id) {
+  state.planner[date] = (state.planner[date] || []).filter(x => x.id !== id);
+  if (!state.planner[date].length) delete state.planner[date];
+  persist(); renderPlanner();
+}
+
+/* ============================================================
+   LOGIN NUDGE  (daily checklist greeting + 5-day mock reminder)
+   ============================================================ */
+function daysSinceLastMock() {
+  if (!state.mocks.length) return Infinity;
+  const last = sortedMocks()[state.mocks.length - 1];
+  return daysBetween(last.date, todayISO());
+}
+function maybeNudge() {
+  if (DB.load('nudgeDate', '') === todayISO()) return; // already nudged today on this device
+  const today = todayISO();
+  const tasks = state.dailyTasks || [];
+  const doneToday = state.dailyDone[today] || {};
+  const pending = tasks.filter(t => !doneToday[t]);
+  const gap = daysSinceLastMock();
+  const needMock = gap >= 5;
+  if (!pending.length && !needMock) return; // nothing worth interrupting for
+
+  const name = state.settings.name || DEFAULT_NAME;
+  let html = `<p class="nudge-hello">Hey ${name} 👋</p><p class="nudge-sub">Here's your check-in for ${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}.</p>`;
+
+  if (needMock) {
+    const msg = gap === Infinity
+      ? `You haven't logged a mock yet. Take one to unlock your analysis & battle plan.`
+      : `It's been <b>${gap} days</b> since your last mock. Time to test yourself — aim for one every few days.`;
+    html += `<div class="nudge-card alert"><h4>🚨 Mock reminder</h4><p>${msg}</p>
+      <div class="nudge-actions"><button class="btn-primary" id="nudge-mock">Log a mock</button></div></div>`;
+  }
+
+  if (pending.length) {
+    html += `<div class="nudge-card tasks"><h4>✅ Today's mission (${tasks.length - pending.length}/${tasks.length})</h4>
+      <p>${pending.length} task${pending.length > 1 ? 's' : ''} still to go:</p><div class="nudge-mini-list" id="nudge-tasks"></div>
+      <div class="nudge-actions"><button class="btn-ghost" id="nudge-planner">Open planner</button></div></div>`;
+  } else if (needMock) {
+    html += `<div class="nudge-card tasks"><h4>✅ Today's mission</h4><p>All daily tasks done — nice. 🎉</p></div>`;
+  }
+
+  const content = el('nudge-content'); content.innerHTML = html;
+  // interactive mini checklist
+  if (pending.length) {
+    const wrap = el('nudge-tasks');
+    pending.forEach(t => {
+      const row = document.createElement('div');
+      row.className = 'check-item';
+      row.innerHTML = `<span class="check-box"></span><span class="ci-text"></span>`;
+      row.querySelector('.ci-text').textContent = t;
+      row.onclick = () => { toggleDailyTask(t); row.classList.add('done'); row.querySelector('.check-box').textContent = '✓'; row.style.pointerEvents = 'none'; };
+      wrap.appendChild(row);
+    });
+  }
+  const mockBtn = el('nudge-mock'); if (mockBtn) mockBtn.onclick = () => { closeNudge(); gotoView('mocks'); };
+  const planBtn = el('nudge-planner'); if (planBtn) planBtn.onclick = () => { closeNudge(); gotoView('planner'); };
+
+  el('nudge-overlay').classList.add('show');
+  DB.save('nudgeDate', today);
+}
+function closeNudge() { el('nudge-overlay').classList.remove('show'); }
+function gotoView(view) {
+  $$('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  $$('.view').forEach(v => v.classList.remove('active'));
+  el('view-' + view).classList.add('active');
+  renderAll();
 }
 
 /* ============================================================
@@ -698,8 +872,9 @@ el('import-file').onchange = (e) => {
 el('reset-btn').onclick = () => {
   if (!confirm('Erase ALL local data (daily logs, mocks, goals)? This cannot be undone.')) return;
   localStorage.removeItem('cat_settings'); localStorage.removeItem('cat_daily'); localStorage.removeItem('cat_mocks');
-  state = { settings: { name: DEFAULT_NAME, examDate: DEFAULT_EXAM, target: 99, dailyGoal: 4, dream: '' }, daily: [], mocks: [] };
-  renderAll(); toast('All data reset');
+  localStorage.removeItem('cat_dailyTasks'); localStorage.removeItem('cat_dailyDone'); localStorage.removeItem('cat_planner');
+  state = { settings: { name: DEFAULT_NAME, examDate: DEFAULT_EXAM, target: 99, dailyGoal: 4, dream: '' }, daily: [], mocks: [], dailyTasks: DEFAULT_TASKS.slice(), dailyDone: {}, planner: {} };
+  persist(); renderAll(); toast('All data reset');
 };
 
 /* ============================================================
@@ -743,23 +918,32 @@ el('reset-btn').onclick = () => {
 let _sb = null, _lastBlob = '', _pushT = null;
 const ROW_ID = 'shared';
 const cloudConfigured = () => window.SUPABASE_URL && window.SUPABASE_ANON_KEY && window.supabase;
-const localBlob = () => JSON.stringify({ settings: state.settings, daily: state.daily, mocks: state.mocks });
+const snapshot = () => ({ settings: state.settings, daily: state.daily, mocks: state.mocks, dailyTasks: state.dailyTasks, dailyDone: state.dailyDone, planner: state.planner });
+const localBlob = () => JSON.stringify(snapshot());
 
 function applyRemote(remote) {
   if (!remote) return;
-  const incoming = JSON.stringify({ settings: remote.settings, daily: remote.daily || [], mocks: remote.mocks || [] });
+  const incoming = JSON.stringify({ settings: remote.settings, daily: remote.daily || [], mocks: remote.mocks || [], dailyTasks: remote.dailyTasks || DEFAULT_TASKS.slice(), dailyDone: remote.dailyDone || {}, planner: remote.planner || {} });
   if (incoming === localBlob() || incoming === _lastBlob) return; // our own echo / no change
   if (remote.settings) state.settings = remote.settings;
   state.daily = remote.daily || [];
   state.mocks = remote.mocks || [];
-  DB.save('settings', state.settings); DB.save('daily', state.daily); DB.save('mocks', state.mocks);
+  if (remote.dailyTasks) state.dailyTasks = remote.dailyTasks;
+  state.dailyDone = remote.dailyDone || {};
+  state.planner = remote.planner || {};
+  persistLocal();
   renderAll();
   toast('☁️ Updated from another device');
 }
 
+function persistLocal() {
+  DB.save('settings', state.settings); DB.save('daily', state.daily); DB.save('mocks', state.mocks);
+  DB.save('dailyTasks', state.dailyTasks); DB.save('dailyDone', state.dailyDone); DB.save('planner', state.planner);
+}
+
 async function rawPush() {
   if (!_sb) return;
-  const blob = { settings: state.settings, daily: state.daily, mocks: state.mocks };
+  const blob = snapshot();
   _lastBlob = JSON.stringify(blob);
   try { await _sb.from('tracker').upsert({ id: ROW_ID, data: blob, updated_at: new Date().toISOString() }); }
   catch (e) { console.warn('cloud push failed', e); }
@@ -793,7 +977,22 @@ async function cloudInit() {
 el('d-date').value = todayISO();
 el('m-date').value = todayISO();
 renderAll();
-cloudInit();
+
+// planner controls
+el('dailytask-form').addEventListener('submit', (e) => {
+  e.preventDefault(); const inp = el('dailytask-input'); const v = inp.value.trim();
+  if (v) { addDailyTask(v); inp.value = ''; }
+});
+el('wk-prev').addEventListener('click', () => { _weekOffset--; renderPlanner(); });
+el('wk-next').addEventListener('click', () => { _weekOffset++; renderPlanner(); });
+el('wk-today').addEventListener('click', () => { _weekOffset = 0; renderPlanner(); });
+
+// login nudge controls
+el('nudge-close').addEventListener('click', closeNudge);
+el('nudge-overlay').addEventListener('click', (e) => { if (e.target === el('nudge-overlay')) closeNudge(); });
+
+// sync, then greet with the daily nudge once cloud data has loaded
+cloudInit().finally(() => setTimeout(maybeNudge, 1500));
 
 // motivation: show one now, rotate every 9s, manual refresh button
 nextQuote();

@@ -37,6 +37,7 @@
       <nav class="nav">
         <button class="nav-btn active" data-view="dashboard"><span class="ic">◈</span> Dashboard</button>
         <button class="nav-btn" data-view="daily"><span class="ic">◷</span> Daily Log</button>
+        <button class="nav-btn" data-view="planner"><span class="ic">🗓</span> Planner</button>
         <button class="nav-btn" data-view="mocks"><span class="ic">◎</span> Mock Lab</button>
         <button class="nav-btn" data-view="analysis"><span class="ic">⚡</span> Analysis &amp; Plan</button>
         <button class="nav-btn" data-view="goals"><span class="ic">✦</span> Goals</button>
@@ -174,6 +175,36 @@
         </div>
       </section>
 
+      <!-- ===== PLANNER ===== -->
+      <section class="view" id="view-planner">
+        <div class="panel">
+          <div class="panel-head">
+            <h3>🎯 Today&rsquo;s Mission</h3>
+            <span class="tag" id="mission-date">today</span>
+          </div>
+          <div class="mission-bar"><i id="mission-fill"></i></div>
+          <p class="mission-status" id="mission-status">0 / 0 done</p>
+          <div id="daily-checklist" class="checklist"></div>
+          <form id="dailytask-form" class="add-row">
+            <input type="text" id="dailytask-input" placeholder="Add a recurring daily task (e.g. Solve 20 QA)" maxlength="80" />
+            <button class="btn-primary" type="submit">＋</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h3>🗓 Weekly Planner</h3>
+            <div class="week-nav">
+              <button class="wk-btn" id="wk-prev">‹</button>
+              <span id="wk-label">This week</span>
+              <button class="wk-btn" id="wk-today">Today</button>
+              <button class="wk-btn" id="wk-next">›</button>
+            </div>
+          </div>
+          <div id="week-grid" class="week-grid"></div>
+        </div>
+      </section>
+
       <!-- ===== MOCK LAB ===== -->
       <section class="view" id="view-mocks">
         <div class="panel">
@@ -265,6 +296,14 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- login nudge / reminder popup -->
+  <div id="nudge-overlay" class="modal-overlay">
+    <div class="modal">
+      <button class="modal-close" id="nudge-close" aria-label="Close">✕</button>
+      <div id="nudge-content"></div>
+    </div>
   </div>
 
   <div id="toast" class="toast"></div>
