@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CAT Ascend · Prep Command Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- animated backdrop -->
+  <canvas id="bg-canvas"></canvas>
+  <div class="grid-overlay"></div>
+  <div class="glow glow-1"></div>
+  <div class="glow glow-2"></div>
+  <div class="glow glow-3"></div>
+
+  <!-- boot screen -->
+  <div id="boot">
+    <div class="boot-ring"></div>
+    <div class="boot-text">INITIALIZING <span>ISHITA&nbsp;//&nbsp;CAT&nbsp;ASCEND</span></div>
+  </div>
+
+  <div class="app">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">▲</div>
+        <div class="brand-text">
+          <h1>CAT<span>ASCEND</span></h1>
+          <p>ishita's mission control</p>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-btn active" data-view="dashboard"><span class="ic">◈</span> Dashboard</button>
+        <button class="nav-btn" data-view="daily"><span class="ic">◷</span> Daily Log</button>
+        <button class="nav-btn" data-view="mocks"><span class="ic">◎</span> Mock Lab</button>
+        <button class="nav-btn" data-view="analysis"><span class="ic">⚡</span> Analysis &amp; Plan</button>
+        <button class="nav-btn" data-view="goals"><span class="ic">✦</span> Goals</button>
+      </nav>
+
+      <div class="countdown-card" id="sidebar-countdown">
+        <p class="cd-label">CAT DAY</p>
+        <p class="cd-days" id="cd-days">--</p>
+        <p class="cd-sub" id="cd-date">set your date →</p>
+      </div>
+
+      <div class="streak-pill">
+        <span id="streak-flame">🔥</span>
+        <span><b id="streak-count">0</b> day streak</span>
+      </div>
+
+      <div class="level-card">
+        <div class="level-top">
+          <span class="level-badge" id="level-badge">Lv 1</span>
+          <span class="level-title" id="level-title">Rookie</span>
+        </div>
+        <div class="xp-bar"><i id="xp-fill"></i></div>
+        <p class="xp-text" id="xp-text">0 XP · keep grinding</p>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <p class="hello" id="greeting">Welcome back</p>
+          <p class="subhello" id="today-str"></p>
+        </div>
+        <div class="topbar-actions">
+          <div class="search-quote" id="quote">“Discipline equals freedom.”</div>
+        </div>
+      </header>
+
+      <!-- ===== DASHBOARD ===== -->
+      <section class="view active" id="view-dashboard">
+        <div class="motiv-banner" id="motiv-banner">
+          <div class="motiv-glyph">❝</div>
+          <div class="motiv-body">
+            <p class="motiv-quote" id="motiv-quote">You are capable of amazing things, Ishita.</p>
+            <p class="motiv-author" id="motiv-author">— your future IIM self</p>
+          </div>
+          <button class="motiv-next" id="motiv-next" title="Next quote">⟳</button>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-card accent-orange">
+            <div class="stat-ic">⏱</div>
+            <div><p class="stat-num" id="s-hours">0h</p><p class="stat-lbl">studied this week</p></div>
+          </div>
+          <div class="stat-card accent-purple">
+            <div class="stat-ic">◎</div>
+            <div><p class="stat-num" id="s-mocks">0</p><p class="stat-lbl">mocks logged</p></div>
+          </div>
+          <div class="stat-card accent-blue">
+            <div class="stat-ic">📈</div>
+            <div><p class="stat-num" id="s-pct">--</p><p class="stat-lbl">latest %ile</p></div>
+          </div>
+          <div class="stat-card accent-green">
+            <div class="stat-ic">🎯</div>
+            <div><p class="stat-num" id="s-target">--</p><p class="stat-lbl">target %ile</p></div>
+          </div>
+        </div>
+
+        <div class="panel-row">
+          <div class="panel ring-panel">
+            <div class="panel-head"><h3>🎯 Target Progress</h3><span class="tag">latest vs goal</span></div>
+            <div id="ring-target" class="chart-area"></div>
+          </div>
+          <div class="panel grow2">
+            <div class="panel-head"><h3>🏆 Section Mastery</h3><span class="tag">accuracy rings</span></div>
+            <div id="ring-sections" class="rings-row"></div>
+          </div>
+        </div>
+
+        <div class="panel-row">
+          <div class="panel grow2">
+            <div class="panel-head"><h3>Percentile Trajectory</h3><span class="tag">overall + sections</span></div>
+            <div id="chart-trend" class="chart-area"></div>
+            <div class="legend" id="trend-legend"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h3>🥇 Personal Bests</h3><span class="tag">all-time peaks</span></div>
+            <div id="bests-box" class="bests-box"></div>
+          </div>
+        </div>
+
+        <div class="panel-row">
+          <div class="panel">
+            <div class="panel-head"><h3>Study Mix (7d)</h3><span class="tag">minutes by section</span></div>
+            <div id="chart-mix" class="chart-area"></div>
+          </div>
+          <div class="panel grow2">
+            <div class="panel-head"><h3>AI Coach Snapshot</h3><span class="tag">auto-generated</span></div>
+            <div id="coach-snapshot" class="coach-box">Log a mock to unlock your personalized read-out.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== DAILY LOG ===== -->
+      <section class="view" id="view-daily">
+        <div class="panel">
+          <div class="panel-head"><h3>Log Today&rsquo;s Grind</h3><span class="tag">build the streak</span></div>
+          <form id="daily-form" class="form-grid">
+            <label>Date<input type="date" id="d-date" required /></label>
+            <label>VARC (min)<input type="number" id="d-varc" min="0" value="0" /></label>
+            <label>DILR (min)<input type="number" id="d-dilr" min="0" value="0" /></label>
+            <label>QA (min)<input type="number" id="d-qa" min="0" value="0" /></label>
+            <label class="span2">Topics covered<input type="text" id="d-topics" placeholder="e.g. Time-Speed-Distance, RC inference, Arrangements" /></label>
+            <label>Energy
+              <select id="d-mood">
+                <option value="5">🔥 On fire</option>
+                <option value="4" selected>🙂 Solid</option>
+                <option value="3">😐 Meh</option>
+                <option value="2">😴 Drained</option>
+                <option value="1">😵 Struggled</option>
+              </select>
+            </label>
+            <label class="span2">Notes / wins / blockers<textarea id="d-notes" rows="2" placeholder="What clicked? What tripped you up?"></textarea></label>
+            <button class="btn-primary span2" type="submit">⊕ Save Day</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>History</h3><span class="tag" id="daily-total-tag">0 entries</span></div>
+          <div id="daily-list" class="log-list"></div>
+        </div>
+      </section>
+
+      <!-- ===== MOCK LAB ===== -->
+      <section class="view" id="view-mocks">
+        <div class="panel">
+          <div class="panel-head"><h3>Add Mock Result</h3><span class="tag">VARC · DILR · QA</span></div>
+          <form id="mock-form" class="form-grid">
+            <label>Mock name<input type="text" id="m-name" placeholder="e.g. AIMCAT 2401" required /></label>
+            <label>Date<input type="date" id="m-date" required /></label>
+            <label>Overall %ile<input type="number" id="m-overall" min="0" max="100" step="0.01" placeholder="e.g. 92.4" /></label>
+
+            <div class="sec-block">
+              <h4>VARC</h4>
+              <div class="sec-inputs">
+                <label>Score<input type="number" id="m-varc-score" step="0.5" /></label>
+                <label>Attempt<input type="number" id="m-varc-att" min="0" /></label>
+                <label>Correct<input type="number" id="m-varc-cor" min="0" /></label>
+                <label>%ile<input type="number" id="m-varc-pct" min="0" max="100" step="0.01" /></label>
+              </div>
+            </div>
+            <div class="sec-block">
+              <h4>DILR</h4>
+              <div class="sec-inputs">
+                <label>Score<input type="number" id="m-dilr-score" step="0.5" /></label>
+                <label>Attempt<input type="number" id="m-dilr-att" min="0" /></label>
+                <label>Correct<input type="number" id="m-dilr-cor" min="0" /></label>
+                <label>%ile<input type="number" id="m-dilr-pct" min="0" max="100" step="0.01" /></label>
+              </div>
+            </div>
+            <div class="sec-block">
+              <h4>QA</h4>
+              <div class="sec-inputs">
+                <label>Score<input type="number" id="m-qa-score" step="0.5" /></label>
+                <label>Attempt<input type="number" id="m-qa-att" min="0" /></label>
+                <label>Correct<input type="number" id="m-qa-cor" min="0" /></label>
+                <label>%ile<input type="number" id="m-qa-pct" min="0" max="100" step="0.01" /></label>
+              </div>
+            </div>
+
+            <label class="span2">Reflection<textarea id="m-notes" rows="2" placeholder="Time management? Silly mistakes? Section strategy?"></textarea></label>
+            <button class="btn-primary span2" type="submit">⊕ Log Mock &amp; Generate Plan</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>Mock History</h3><span class="tag" id="mock-total-tag">0 mocks</span></div>
+          <div id="mock-list" class="mock-list"></div>
+        </div>
+      </section>
+
+      <!-- ===== ANALYSIS ===== -->
+      <section class="view" id="view-analysis">
+        <div class="panel hero-plan">
+          <div class="panel-head"><h3>⚡ Post-Mock Battle Plan</h3><span class="tag" id="plan-source">latest mock</span></div>
+          <div id="plan-output" class="plan-output">Log at least one mock to generate your tailored plan.</div>
+        </div>
+        <div class="panel-row">
+          <div class="panel">
+            <div class="panel-head"><h3>Accuracy vs Attempts</h3><span class="tag">selection quality</span></div>
+            <div id="chart-acc" class="chart-area"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h3>Where You Lose Marks</h3><span class="tag">weakness map</span></div>
+            <div id="weakness-map" class="chart-area"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== GOALS ===== -->
+      <section class="view" id="view-goals">
+        <div class="panel">
+          <div class="panel-head"><h3>Mission Parameters</h3><span class="tag">your north star</span></div>
+          <form id="goal-form" class="form-grid">
+            <label>Your name<input type="text" id="g-name" placeholder="Aspirant" /></label>
+            <label>CAT exam date<input type="date" id="g-date" /></label>
+            <label>Target overall %ile<input type="number" id="g-target" min="0" max="100" step="0.01" placeholder="99.5" /></label>
+            <label>Daily study goal (hrs)<input type="number" id="g-daily" min="0" step="0.5" placeholder="4" /></label>
+            <label class="span2">Target B-Schools / dream<input type="text" id="g-dream" placeholder="IIM A/B/C ..." /></label>
+            <button class="btn-primary span2" type="submit">⊕ Lock In Mission</button>
+          </form>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Data Vault</h3><span class="tag">backup / reset</span></div>
+          <div class="vault-row">
+            <button class="btn-ghost" id="export-btn">⭳ Export data (JSON)</button>
+            <label class="btn-ghost" for="import-file">⭱ Import data</label>
+            <input type="file" id="import-file" accept="application/json" hidden />
+            <button class="btn-danger" id="reset-btn">⟲ Reset everything</button>
+          </div>
+          <p class="vault-note">Everything is stored locally in your browser — nothing leaves this machine.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
