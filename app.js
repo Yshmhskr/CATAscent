@@ -50,6 +50,35 @@ const DB = {
   save(k, v) { localStorage.setItem('cat_' + k, JSON.stringify(v)); },
 };
 const DEFAULT_TASKS = ['Study 4+ hours', 'Solve 20 QA problems', 'Practice 2 DILR sets', 'Read 1 RC passage', 'Learn 10 new words', 'Revise formulas'];
+
+/* ---- Practice-test plan inventory (everything to finish 20 days before CAT) ---- */
+const PLAN_BUFFER_DAYS = 20; // last N days reserved for revision — all tests done before this
+const PLAN_XP = { mock: 120, sec: 45, pyq: 90 };
+const PLAN_GROUPS = [
+  { provider: 'Dash CAT', color: '#22e3ff', items: [
+    { id: 'dashFull', label: 'Full Mocks', total: 25, type: 'mock' },
+    { id: 'dashQA', label: 'QA Sectionals', total: 16, type: 'sec' },
+    { id: 'dashLRDI', label: 'LRDI Sectionals', total: 16, type: 'sec' },
+    { id: 'dashVA', label: 'VARC Sectionals', total: 16, type: 'sec' },
+  ]},
+  { provider: 'SimCAT', color: '#9b5cff', items: [
+    { id: 'simFull', label: 'Full Mocks', total: 15, type: 'mock' },
+    { id: 'simQA', label: 'QA Sectionals', total: 10, type: 'sec' },
+    { id: 'simLRDI', label: 'LRDI Sectionals', total: 10, type: 'sec' },
+    { id: 'simVA', label: 'VARC Sectionals', total: 10, type: 'sec' },
+  ]},
+  { provider: 'Career Launcher', color: '#6dff9e', items: [
+    { id: 'clFull', label: 'Full Mocks', total: 30, type: 'mock' },
+    { id: 'clQA', label: 'QA Sectionals', total: 20, type: 'sec' },
+    { id: 'clLRDI', label: 'LRDI Sectionals', total: 20, type: 'sec' },
+    { id: 'clVA', label: 'VARC Sectionals', total: 20, type: 'sec' },
+  ]},
+  { provider: 'PYQ', color: '#ffce4d', items: [
+    { id: 'pyq', label: 'Previous-Year Papers', total: 20, type: 'pyq' },
+  ]},
+];
+const PLAN_ITEMS = PLAN_GROUPS.flatMap(g => g.items);
+const planItemXP = (it) => PLAN_XP[it.type];
 let state = {
   settings: DB.load('settings', { name: DEFAULT_NAME, examDate: DEFAULT_EXAM, target: 99, dailyGoal: 4, dream: '' }),
   daily: DB.load('daily', []),
@@ -57,11 +86,13 @@ let state = {
   dailyTasks: DB.load('dailyTasks', DEFAULT_TASKS.slice()), // recurring to-do names
   dailyDone: DB.load('dailyDone', {}),                      // { 'YYYY-MM-DD': { task: true } }
   planner: DB.load('planner', {}),                          // { 'YYYY-MM-DD': [ {id,text,done} ] }
+  planDone: DB.load('planDone', {}),                        // { planItemId: completedCount }
 };
 let cloudPush = () => {}; // replaced by the sync module once Supabase is configured
 const persist = () => {
   DB.save('settings', state.settings); DB.save('daily', state.daily); DB.save('mocks', state.mocks);
   DB.save('dailyTasks', state.dailyTasks); DB.save('dailyDone', state.dailyDone); DB.save('planner', state.planner);
+  DB.save('planDone', state.planDone);
   cloudPush();
 };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -306,9 +337,12 @@ function tasksCompletedCount() {
   Object.values(state.planner || {}).forEach(list => n += list.filter(t => t.done).length);
   return n;
 }
+function planXP() {
+  return PLAN_ITEMS.reduce((a, it) => a + (state.planDone[it.id] || 0) * planItemXP(it), 0);
+}
 function xpStats() {
   const mins = state.daily.reduce((a, d) => a + d.varc + d.dilr + d.qa, 0);
-  const xp = Math.round(mins + state.mocks.length * 150 + streak() * 40 + tasksCompletedCount() * 8);
+  const xp = Math.round(mins + state.mocks.length * 150 + streak() * 40 + tasksCompletedCount() * 8 + planXP());
   const per = 1000; // xp per level
   const level = Math.floor(xp / per) + 1;
   const into = xp % per;
@@ -626,6 +660,7 @@ function renderAll() {
   renderDashboard();
   renderDaily();
   renderPlanner();
+  renderPlan();
   renderMocks();
   renderAnalysis();
   renderGoals();
@@ -723,6 +758,97 @@ function removePlannerTask(date, id) {
   state.planner[date] = (state.planner[date] || []).filter(x => x.id !== id);
   if (!state.planner[date].length) delete state.planner[date];
   persist(); renderPlanner();
+}
+
+/* ============================================================
+   PRACTICE PLAN  (test inventory → weekly schedule + XP rewards)
+   ============================================================ */
+function planDeadline() {
+  const d = new Date(state.settings.examDate + 'T00:00:00');
+  d.setDate(d.getDate() - PLAN_BUFFER_DAYS);
+  return d;
+}
+function planWeeksLeft() {
+  const ms = planDeadline() - new Date(todayISO() + 'T00:00:00');
+  return Math.max(1, Math.ceil(ms / (7 * 86400000)));
+}
+function planTotals() {
+  let total = 0, done = 0;
+  PLAN_ITEMS.forEach(it => { total += it.total; done += Math.min(state.planDone[it.id] || 0, it.total); });
+  return { total, done, left: total - done };
+}
+
+function renderPlan() {
+  const wrap = el('plan-body'); if (!wrap) return;
+  const weeks = planWeeksLeft();
+  const t = planTotals();
+  const deadline = planDeadline();
+  const perWeek = Math.ceil(t.left / weeks);
+
+  // header stats
+  el('plan-deadline').textContent = deadline.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  el('plan-weeks').textContent = weeks;
+  el('plan-pace').textContent = '~' + perWeek + ' / wk';
+  el('plan-progress-fill').style.width = (t.total ? t.done / t.total * 100 : 0) + '%';
+  el('plan-progress-txt').textContent = `${t.done} / ${t.total} tests done · ${t.left} to go`;
+
+  // ---- weekly schedule (aggregate by type, distributed across remaining weeks) ----
+  const byType = { mock: 0, sec: 0, pyq: 0 };
+  PLAN_ITEMS.forEach(it => { byType[it.type] += Math.max(0, it.total - (state.planDone[it.id] || 0)); });
+  const pace = { mock: Math.ceil(byType.mock / weeks), sec: Math.ceil(byType.sec / weeks), pyq: Math.ceil(byType.pyq / weeks) };
+  const startMon = mondayOf(new Date());
+  let rows = '';
+  for (let w = 0; w < weeks; w++) {
+    const s = new Date(startMon); s.setDate(startMon.getDate() + w * 7);
+    const e = new Date(s); e.setDate(s.getDate() + 6);
+    const lo = (n, per) => Math.max(0, Math.min(per, n - per * w));
+    const m = lo(byType.mock, pace.mock), sc = lo(byType.sec, pace.sec), p = lo(byType.pyq, pace.pyq);
+    if (m + sc + p === 0) continue;
+    const range = `${s.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${e.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+    rows += `<tr class="${w === 0 ? 'wk-now' : ''}"><td>${w === 0 ? '▶ ' : ''}W${w + 1}<br><span class="pw-range">${range}</span></td>
+      <td>${m || '–'}</td><td>${sc || '–'}</td><td>${p || '–'}</td><td><b>${m + sc + p}</b></td></tr>`;
+  }
+  el('plan-schedule').innerHTML = rows || '<tr><td colspan="5" class="empty">All tests completed! 🎉</td></tr>';
+
+  // ---- inventory tracker (per provider / item, with steppers) ----
+  wrap.innerHTML = '';
+  PLAN_GROUPS.forEach(g => {
+    const gTotal = g.items.reduce((a, i) => a + i.total, 0);
+    const gDone = g.items.reduce((a, i) => a + Math.min(state.planDone[i.id] || 0, i.total), 0);
+    const card = document.createElement('div');
+    card.className = 'plan-card';
+    card.innerHTML = `<div class="plan-card-head"><h4 style="color:${g.color}">${g.provider}</h4>
+      <span class="plan-card-sub">${gDone}/${gTotal} · +${PLAN_XP[g.items[0].type]} XP each</span></div>`;
+    g.items.forEach(it => {
+      const done = Math.min(state.planDone[it.id] || 0, it.total);
+      const pct = Math.round(done / it.total * 100);
+      const row = document.createElement('div');
+      row.className = 'plan-item' + (done >= it.total ? ' complete' : '');
+      row.innerHTML = `
+        <div class="pi-info"><span class="pi-label">${it.label}</span>
+          <span class="pi-xp">+${planItemXP(it)} XP</span></div>
+        <div class="pi-bar"><i style="width:${pct}%;background:${g.color}"></i></div>
+        <div class="pi-ctrl">
+          <button class="pi-btn" data-dec="${it.id}">−</button>
+          <span class="pi-count">${done}/${it.total}</span>
+          <button class="pi-btn pi-add" data-inc="${it.id}">＋</button>
+        </div>`;
+      card.appendChild(row);
+    });
+    wrap.appendChild(card);
+  });
+  wrap.querySelectorAll('[data-inc]').forEach(b => b.onclick = () => planStep(b.dataset.inc, 1));
+  wrap.querySelectorAll('[data-dec]').forEach(b => b.onclick = () => planStep(b.dataset.dec, -1));
+}
+
+function planStep(id, delta) {
+  const it = PLAN_ITEMS.find(x => x.id === id); if (!it) return;
+  const cur = state.planDone[id] || 0;
+  const next = clamp(cur + delta, 0, it.total);
+  if (next === cur) return;
+  state.planDone[id] = next;
+  persist(); renderPlan(); renderHeader();
+  if (delta > 0) toast(`✅ ${it.label} done · +${planItemXP(it)} XP`);
 }
 
 /* ============================================================
@@ -872,8 +998,8 @@ el('import-file').onchange = (e) => {
 el('reset-btn').onclick = () => {
   if (!confirm('Erase ALL local data (daily logs, mocks, goals)? This cannot be undone.')) return;
   localStorage.removeItem('cat_settings'); localStorage.removeItem('cat_daily'); localStorage.removeItem('cat_mocks');
-  localStorage.removeItem('cat_dailyTasks'); localStorage.removeItem('cat_dailyDone'); localStorage.removeItem('cat_planner');
-  state = { settings: { name: DEFAULT_NAME, examDate: DEFAULT_EXAM, target: 99, dailyGoal: 4, dream: '' }, daily: [], mocks: [], dailyTasks: DEFAULT_TASKS.slice(), dailyDone: {}, planner: {} };
+  ['cat_dailyTasks', 'cat_dailyDone', 'cat_planner', 'cat_planDone'].forEach(k => localStorage.removeItem(k));
+  state = { settings: { name: DEFAULT_NAME, examDate: DEFAULT_EXAM, target: 99, dailyGoal: 4, dream: '' }, daily: [], mocks: [], dailyTasks: DEFAULT_TASKS.slice(), dailyDone: {}, planner: {}, planDone: {} };
   persist(); renderAll(); toast('All data reset');
 };
 
@@ -915,22 +1041,27 @@ el('reset-btn').onclick = () => {
    SUPABASE CLOUD SYNC  (shared row → two-way sync across devices)
    Dormant until config.js provides SUPABASE_URL + SUPABASE_ANON_KEY.
    ============================================================ */
-let _sb = null, _lastBlob = '', _pushT = null;
+let _sb = null, _pushT = null;
 const ROW_ID = 'shared';
+const CLIENT_ID = Math.random().toString(36).slice(2); // unique per page load — used to ignore our own echoes
 const cloudConfigured = () => window.SUPABASE_URL && window.SUPABASE_ANON_KEY && window.supabase;
-const snapshot = () => ({ settings: state.settings, daily: state.daily, mocks: state.mocks, dailyTasks: state.dailyTasks, dailyDone: state.dailyDone, planner: state.planner });
+const snapshot = () => ({ settings: state.settings, daily: state.daily, mocks: state.mocks, dailyTasks: state.dailyTasks, dailyDone: state.dailyDone, planner: state.planner, planDone: state.planDone });
 const localBlob = () => JSON.stringify(snapshot());
 
 function applyRemote(remote) {
   if (!remote) return;
-  const incoming = JSON.stringify({ settings: remote.settings, daily: remote.daily || [], mocks: remote.mocks || [], dailyTasks: remote.dailyTasks || DEFAULT_TASKS.slice(), dailyDone: remote.dailyDone || {}, planner: remote.planner || {} });
-  if (incoming === localBlob() || incoming === _lastBlob) return; // our own echo / no change
-  if (remote.settings) state.settings = remote.settings;
-  state.daily = remote.daily || [];
-  state.mocks = remote.mocks || [];
-  if (remote.dailyTasks) state.dailyTasks = remote.dailyTasks;
-  state.dailyDone = remote.dailyDone || {};
-  state.planner = remote.planner || {};
+  if (remote._rev && remote._rev.split(':')[0] === CLIENT_ID) return; // our own write echoed back — ignore
+  const r = {
+    settings: remote.settings || state.settings,
+    daily: remote.daily || [],
+    mocks: remote.mocks || [],
+    dailyTasks: remote.dailyTasks || DEFAULT_TASKS.slice(),
+    dailyDone: remote.dailyDone || {},
+    planner: remote.planner || {},
+    planDone: remote.planDone || {},
+  };
+  if (JSON.stringify(r) === localBlob()) return; // genuinely no change
+  Object.assign(state, r);
   persistLocal();
   renderAll();
   toast('☁️ Updated from another device');
@@ -939,13 +1070,13 @@ function applyRemote(remote) {
 function persistLocal() {
   DB.save('settings', state.settings); DB.save('daily', state.daily); DB.save('mocks', state.mocks);
   DB.save('dailyTasks', state.dailyTasks); DB.save('dailyDone', state.dailyDone); DB.save('planner', state.planner);
+  DB.save('planDone', state.planDone);
 }
 
 async function rawPush() {
   if (!_sb) return;
-  const blob = snapshot();
-  _lastBlob = JSON.stringify(blob);
-  try { await _sb.from('tracker').upsert({ id: ROW_ID, data: blob, updated_at: new Date().toISOString() }); }
+  const payload = { ...snapshot(), _rev: CLIENT_ID + ':' + Date.now() };
+  try { await _sb.from('tracker').upsert({ id: ROW_ID, data: payload, updated_at: new Date().toISOString() }); }
   catch (e) { console.warn('cloud push failed', e); }
 }
 function debouncedPush() { clearTimeout(_pushT); _pushT = setTimeout(rawPush, 600); }

@@ -38,6 +38,7 @@
         <button class="nav-btn active" data-view="dashboard"><span class="ic">◈</span> Dashboard</button>
         <button class="nav-btn" data-view="daily"><span class="ic">◷</span> Daily Log</button>
         <button class="nav-btn" data-view="planner"><span class="ic">🗓</span> Planner</button>
+        <button class="nav-btn" data-view="plan"><span class="ic">📋</span> Practice Plan</button>
         <button class="nav-btn" data-view="mocks"><span class="ic">◎</span> Mock Lab</button>
         <button class="nav-btn" data-view="analysis"><span class="ic">⚡</span> Analysis &amp; Plan</button>
         <button class="nav-btn" data-view="goals"><span class="ic">✦</span> Goals</button>
@@ -202,6 +203,35 @@
             </div>
           </div>
           <div id="week-grid" class="week-grid"></div>
+        </div>
+      </section>
+
+      <!-- ===== PRACTICE PLAN ===== -->
+      <section class="view" id="view-plan">
+        <div class="panel">
+          <div class="panel-head"><h3>📋 Practice Test Plan</h3><span class="tag">finish 20 days before CAT</span></div>
+          <div class="plan-stats">
+            <div class="plan-stat"><p class="ps-num" id="plan-weeks">--</p><p class="ps-lbl">weeks left</p></div>
+            <div class="plan-stat"><p class="ps-num" id="plan-pace">--</p><p class="ps-lbl">target pace</p></div>
+            <div class="plan-stat"><p class="ps-num" id="plan-deadline">--</p><p class="ps-lbl">finish by</p></div>
+          </div>
+          <div class="plan-progress"><i id="plan-progress-fill"></i></div>
+          <p class="mission-status" id="plan-progress-txt">0 / 0 tests done</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>🗓 Weekly Breakdown</h3><span class="tag">auto-distributed</span></div>
+          <div class="plan-table-wrap">
+            <table class="plan-table">
+              <thead><tr><th>Week</th><th>Mocks</th><th>Sectionals</th><th>PYQ</th><th>Total</th></tr></thead>
+              <tbody id="plan-schedule"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>🎯 Inventory &amp; XP Rewards</h3><span class="tag">tap ＋ when you finish a test</span></div>
+          <div id="plan-body" class="plan-grid"></div>
         </div>
       </section>
 

@@ -262,6 +262,43 @@ textarea{resize:vertical}
 .wk-add button{background:rgba(120,140,255,.1);border:1px solid var(--panel-brd);color:var(--cyan);border-radius:8px;padding:0 9px;cursor:pointer;font-size:14px;transition:.15s}
 .wk-add button:hover{background:rgba(34,227,255,.15)}
 
+/* ===== practice plan ===== */
+.plan-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.plan-stat{background:rgba(10,12,28,.5);border:1px solid var(--panel-brd);border-radius:14px;padding:14px;text-align:center}
+.ps-num{font-family:'Orbitron';font-size:22px;font-weight:700;background:linear-gradient(135deg,var(--cyan),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+.ps-lbl{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--txt-dim);margin-top:4px}
+.plan-progress{height:12px;border-radius:12px;background:rgba(255,255,255,.07);overflow:hidden;margin-bottom:8px}
+.plan-progress i{display:block;height:100%;width:0;border-radius:12px;background:linear-gradient(90deg,var(--cyan),var(--lime));box-shadow:0 0 14px rgba(34,227,255,.5);transition:width .8s cubic-bezier(.2,1,.3,1)}
+
+.plan-table-wrap{overflow-x:auto}
+.plan-table{width:100%;border-collapse:collapse;font-size:13px}
+.plan-table th{text-align:center;padding:9px 8px;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--txt-dim);border-bottom:1px solid var(--panel-brd)}
+.plan-table th:first-child,.plan-table td:first-child{text-align:left}
+.plan-table td{padding:10px 8px;text-align:center;border-bottom:1px solid rgba(120,140,255,.07)}
+.plan-table .pw-range{font-size:10px;color:var(--txt-dim);font-weight:400}
+.plan-table .wk-now{background:linear-gradient(90deg,rgba(34,227,255,.12),transparent)}
+.plan-table .wk-now td:first-child{color:var(--cyan);font-weight:600}
+
+.plan-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.plan-card{background:rgba(10,12,28,.5);border:1px solid var(--panel-brd);border-radius:16px;padding:16px}
+.plan-card-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+.plan-card-head h4{font-family:'Orbitron';font-size:14px;letter-spacing:.5px}
+.plan-card-sub{font-size:11px;color:var(--txt-dim)}
+.plan-item{margin-bottom:12px}
+.plan-item.complete{opacity:.6}
+.pi-info{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+.pi-label{font-size:13px}
+.pi-xp{font-size:10px;color:var(--amber);font-weight:600}
+.pi-bar{height:6px;border-radius:6px;background:rgba(255,255,255,.07);overflow:hidden;margin-bottom:7px}
+.pi-bar i{display:block;height:100%;border-radius:6px;transition:width .5s ease}
+.pi-ctrl{display:flex;align-items:center;gap:10px;justify-content:flex-end}
+.pi-count{font-family:'Orbitron';font-size:12px;min-width:42px;text-align:center}
+.pi-btn{width:28px;height:28px;border-radius:8px;border:1px solid var(--panel-brd);background:rgba(120,140,255,.08);color:var(--txt);font-size:16px;cursor:pointer;transition:.15s;line-height:1}
+.pi-btn:hover{border-color:var(--cyan)}
+.pi-add{background:linear-gradient(135deg,rgba(34,227,255,.25),rgba(155,92,255,.18));color:#fff}
+.pi-add:hover{box-shadow:0 0 12px rgba(34,227,255,.4)}
+@media(max-width:760px){.plan-grid{grid-template-columns:1fr}.plan-stats{grid-template-columns:1fr}}
+
 /* ===== modal / popup ===== */
 .modal-overlay{position:fixed;inset:0;z-index:300;background:rgba(3,4,12,.72);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:20px;animation:fadeIn .3s ease}
 .modal-overlay.show{display:flex}
